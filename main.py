@@ -86,7 +86,24 @@ class ServiceManager:
         except Exception as e:
             logger.error(f"❌ Discord Bot 启动失败: {e}")
         
-        # 启动 IG Webhook 服务（可选）
+        # 启动 Instagram Bot
+        try:
+            logger.info("📸 启动 Instagram Bot...")
+            from bridge.instagram_bot import main as start_instagram_bot
+            
+            instagram_thread = threading.Thread(
+                target=lambda: asyncio.run(start_instagram_bot()),
+                name="InstagramBot",
+                daemon=True
+            )
+            instagram_thread.start()
+            self.services[2]['thread'] = instagram_thread
+            self.services[2]['running'] = True
+            logger.info("✅ Instagram Bot 启动成功")
+        except Exception as e:
+            logger.error(f"❌ Instagram Bot 启动失败: {e}")
+        
+        # 启动 IG Webhook 服务（可选，仅用于官方 API）
         try:
             if os.getenv("VERIFY_TOKEN") and os.getenv("PAGE_ACCESS_TOKEN"):
                 logger.info("📱 启动 IG Webhook 服务...")
@@ -99,11 +116,11 @@ class ServiceManager:
                     daemon=True
                 )
                 ig_thread.start()
-                self.services[2]['thread'] = ig_thread
-                self.services[2]['running'] = True
+                self.services[3]['thread'] = ig_thread
+                self.services[3]['running'] = True
                 logger.info("✅ IG Webhook 服务启动成功 (端口: 8001)")
             else:
-                logger.info("⏸️ IG Webhook 服务跳过 (环境变量未配置)")
+                logger.info("⏸️ IG Webhook 服务跳过 (仅在使用官方 API 时需要)")
         except Exception as e:
             logger.error(f"❌ IG Webhook 服务启动失败: {e}")
         
@@ -162,8 +179,8 @@ class ServiceManager:
                 daemon=True
             )
             web_thread.start()
-            self.services[3]['thread'] = web_thread
-            self.services[3]['running'] = True
+            self.services[4]['thread'] = web_thread
+            self.services[4]['running'] = True
             logger.info("✅ 主 Web 服务启动成功 (端口: 8000)")
             
         except Exception as e:
@@ -188,6 +205,8 @@ class ServiceManager:
         logger.info("  Discord 公告: http://localhost:8000/discord/announce?title=测试&link=https://example.com")
         logger.info("\n💡 使用说明:")
         logger.info("  - Telegram Bot 已启动，可以开始对话")
+        logger.info("  - Discord Bot 已启动，可以开始对话")
+        logger.info("  - Instagram Bot 已启动，私信机器人会自动回复")
         logger.info("  - Discord 公告可通过 API 或命令行使用")
         logger.info("  - 按 Ctrl+C 停止所有服务")
         
@@ -211,7 +230,9 @@ async def main():
         "COZE_API_TOKEN",
         "COZE_BOT_ID", 
         "TELEGRAM_BOT_TOKEN",
-        "DISCORD_BOT_TOKEN"
+        "DISCORD_BOT_TOKEN",
+        "INSTAGRAM_USERNAME",
+        "INSTAGRAM_PASSWORD"
     ]
     
     missing_vars = [var for var in required_vars if not os.getenv(var)]
@@ -226,7 +247,8 @@ async def main():
     # 添加服务
     manager.add_service("Telegram Bot", None, None)
     manager.add_service("Discord Bot", None, None)
-    manager.add_service("IG Webhook", None, None) 
+    manager.add_service("Instagram Bot", None, None)
+    manager.add_service("IG Webhook (官方API)", None, None) 
     manager.add_service("Web Service", None, None)
     
     try:
